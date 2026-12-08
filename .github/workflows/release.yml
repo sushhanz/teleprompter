@@ -1,0 +1,48 @@
+# Builds a ready-to-run Teleprompt.exe (no .NET install needed).
+# - Every push / pull request: run the tests and build, downloadable from the run's "Artifacts".
+# - Pushing a tag like v1.0.0: also publish it as a GitHub Release.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Test
+        run: dotnet run --project tests/TrackerTests.csproj -c Release
+
+      - name: Publish self-contained exe
+        run: >
+          dotnet publish Teleprompt.csproj -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true -o publish
+
+      - name: Package
+        shell: pwsh
+        run: Compress-Archive -Path publish/Teleprompt.exe, README.md -DestinationPath Teleprompt-win-x64.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Teleprompt-win-x64
+          path: Teleprompt-win-x64.zip
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ github.ref_name }}" Teleprompt-win-x64.zip --title "Teleprompt ${{ github.ref_name }}" --generate-notes

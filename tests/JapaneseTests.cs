@@ -21,7 +21,12 @@ static class JapaneseTests
         Check("n' before vowel", J(Romaji.Syllables("ren'ai")) == J(Romaji.Syllables(Romaji.FromKana("れんあい"))), J(Romaji.Syllables("ren'ai")));
         Check("katakana loanword", J(Romaji.Syllables(Romaji.FromKana("フィルム"))) == J(Romaji.Syllables("firumu")));
 
-        Check("IME available", JapaneseReading.IsAvailable);
+        if (!JapaneseReading.IsAvailable)
+        {
+            // e.g. CI machines without the Japanese language: the rest needs the Japanese IME
+            Console.WriteLine("SKIP  [ja] Japanese IME not installed: skipping kanji → romaji tests");
+            return failures;
+        }
 
         // real recognizer-style output (kanji) vs a romaji script
         const string script = """

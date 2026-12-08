@@ -3,14 +3,35 @@
 A voice-following teleprompter for Windows. The script sits in a black "notch" at the
 top-center of the screen, right below the webcam, and scrolls as you read it out loud.
 
-## Run
+## Download and run
+
+1. Open the [Releases](../../releases) page and download `Teleprompt-win-x64.zip` from the latest release.
+2. Unzip it and run `Teleprompt.exe`. Nothing else needs to be installed.
+3. Windows may say *"Windows protected your PC"*, because the app isn't code-signed. Click
+   **More info › Run anyway**.
+
+The first time you use a language, its speech model (30–80 MB) is downloaded automatically.
+
+**Requirements:** Windows 10 (version 2004 or later) or Windows 11, and a microphone. ARM64 PCs
+run the app through Windows' built-in x64 emulation.
+
+## Build from source
+
+Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
 
 ```powershell
-dotnet run                     # from this folder
-# or build a single exe:
-dotnet publish -c Release -r win-x64 -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --self-contained false
-# -> bin\Release\net10.0-windows10.0.19041.0\win-x64\publish\Teleprompt.exe
+git clone <this repository's URL>
+cd teleprompt
+dotnet run                                   # build and start the app
+dotnet run --project tests/TrackerTests.csproj   # run the tests
+
+# Build the same single-file exe as the releases (bundles .NET, ~90 MB):
+dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true `
+  -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish
 ```
+
+Pushing a version tag (for example `git tag v1.0.0` then `git push origin v1.0.0`) makes GitHub
+Actions build the exe and publish it as a release.
 
 ## Speech recognition
 
