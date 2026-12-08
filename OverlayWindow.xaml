@@ -1,0 +1,121 @@
+<Window x:Class="Teleprompt.OverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Teleprompt"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        Topmost="True" ResizeMode="NoResize" ShowActivated="False" ShowInTaskbar="True"
+        Width="648" Height="150"
+        MouseEnter="OnMouseEnter" MouseLeave="OnMouseLeave">
+    <Window.Resources>
+        <SolidColorBrush x:Key="NotchBrush" Color="#000000" Opacity="0.94"/>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="14"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="14"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Concave "ears" that make the notch blend into the top edge of the screen -->
+        <Path Grid.Column="0" VerticalAlignment="Top" Fill="{StaticResource NotchBrush}"
+              Data="M0,0 L14,0 L14,14 A14,14 0 0 0 0,0 Z"/>
+        <Path Grid.Column="2" VerticalAlignment="Top" Fill="{StaticResource NotchBrush}"
+              Data="M0,0 L14,0 L14,14 A14,14 0 0 0 0,0 Z" RenderTransformOrigin="0.5,0.5">
+            <Path.RenderTransform>
+                <ScaleTransform ScaleX="-1"/>
+            </Path.RenderTransform>
+        </Path>
+
+        <Border Grid.Column="1" Background="{StaticResource NotchBrush}" CornerRadius="0,0,26,26">
+            <Grid Margin="26,6,26,6">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="24"/>
+                </Grid.RowDefinitions>
+
+                <!-- Script viewport -->
+                <Grid x:Name="Viewport" ClipToBounds="True" Background="Transparent"
+                      MouseWheel="OnViewportWheel" SizeChanged="OnViewportSizeChanged">
+                    <Grid.OpacityMask>
+                        <!-- Absolute so the fade follows the viewport, not the (taller) text; EndPoint is set on resize -->
+                        <LinearGradientBrush x:Name="FadeMask" MappingMode="Absolute" StartPoint="0,0" EndPoint="0,100">
+                            <GradientStop Color="#00000000" Offset="0"/>
+                            <GradientStop Color="#FF000000" Offset="0.22"/>
+                            <GradientStop Color="#FF000000" Offset="0.78"/>
+                            <GradientStop Color="#00000000" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Grid.OpacityMask>
+                    <!-- A Canvas lets the text be taller than the viewport; a Grid cell would clip it
+                         to the viewport height before the scroll transform is applied. -->
+                    <Canvas>
+                        <TextBlock x:Name="ScriptText" TextWrapping="Wrap"
+                                   Width="{Binding ActualWidth, ElementName=Viewport}"
+                                   FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="24"
+                                   LineStackingStrategy="BlockLineHeight"
+                                   Foreground="#E6E6E6" Cursor="Hand"
+                                   MouseLeftButtonUp="OnScriptClick">
+                            <TextBlock.RenderTransform>
+                                <TranslateTransform x:Name="ScrollTransform"/>
+                            </TextBlock.RenderTransform>
+                        </TextBlock>
+                    </Canvas>
+                </Grid>
+
+                <!-- Error / setup message -->
+                <Border x:Name="MessagePanel" Visibility="Collapsed" Background="#F0000000"
+                        Cursor="Hand" MouseLeftButtonUp="OnMessageClick">
+                    <TextBlock x:Name="MessageText" Foreground="#FFB4A9" FontSize="13" TextWrapping="Wrap"
+                               VerticalAlignment="Center" TextAlignment="Center" Margin="8,0"/>
+                </Border>
+
+                <!-- Status row (drag handle) + hover toolbar -->
+                <Grid Grid.Row="1" x:Name="StatusRow" Background="Transparent" Cursor="SizeAll"
+                      MouseLeftButtonDown="OnStatusMouseDown"
+                      ToolTip="Drag to move · double-click to snap back under the camera">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Ellipse x:Name="StatusDot" Width="7" Height="7" Fill="#777" VerticalAlignment="Center" Margin="2,0,8,0"
+                             RenderTransformOrigin="0.5,0.5" ToolTip="Pulses with your microphone level">
+                        <Ellipse.RenderTransform>
+                            <ScaleTransform x:Name="DotScale"/>
+                        </Ellipse.RenderTransform>
+                    </Ellipse>
+                    <TextBlock x:Name="StatusText" Grid.Column="1" Foreground="#8C8C8C" FontSize="11.5"
+                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="Starting…"/>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal">
+                    <!-- Shown while global scroll mode is on -->
+                    <Border x:Name="ScrollBadge" Visibility="Collapsed" Background="#334FA3FF" CornerRadius="6"
+                            Padding="6,2" Margin="0,0,6,0" VerticalAlignment="Center"
+                            ToolTip="Global scroll mode: the mouse wheel scrolls the script wherever the pointer is (Ctrl+Alt+S to turn off)">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE962;" FontFamily="{StaticResource IconFont}" FontSize="10" Foreground="#8EC5FF" VerticalAlignment="Center"/>
+                            <TextBlock Text="scroll" FontSize="10.5" Foreground="#8EC5FF" Margin="4,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+                    <StackPanel x:Name="Toolbar" Orientation="Horizontal" Opacity="0" Cursor="Arrow">
+                        <Button x:Name="MicButton" Style="{StaticResource NotchButton}" Content="&#xE720;"
+                                Click="OnMicClick" ToolTip="Pause / resume listening (Ctrl+Alt+Space)"/>
+                        <Button x:Name="ScrollButton" Style="{StaticResource NotchButton}" Content="&#xE962;"
+                                Click="OnScrollModeClick"
+                                ToolTip="Global scroll mode: scroll the script with the mouse wheel from anywhere (Ctrl+Alt+S)"/>
+                        <Button Style="{StaticResource NotchButton}" Content="&#xE72C;"
+                                Click="OnRestartClick" ToolTip="Back to the start (Ctrl+Alt+Home)"/>
+                        <Button Style="{StaticResource NotchButton}" Content="&#xE8E7;"
+                                Click="OnFontSmaller" ToolTip="Smaller text"/>
+                        <Button Style="{StaticResource NotchButton}" Content="&#xE8E8;"
+                                Click="OnFontLarger" ToolTip="Larger text"/>
+                        <Button Style="{StaticResource NotchButton}" Content="&#xE70F;"
+                                Click="OnEditClick" ToolTip="Edit script &amp; settings (Ctrl+Alt+E)"/>
+                        <Button Style="{StaticResource NotchButton}" Content="&#xE8BB;"
+                                Click="OnCloseClick" ToolTip="Quit"/>
+                    </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>
